@@ -13,7 +13,7 @@ import logging
 import random
 import time
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 
@@ -323,6 +323,7 @@ class OpenAICompatibleAdapter(BackendAdapter):
         next_tool_call_index = 0
         message_extra_content: dict[str, Any] | None = None
         reasoning_parts: list[str] = []
+        reasoning_field: Literal["reasoning", "reasoning_content"] | None = None
         stream_usage: dict = {}  # usage from final chunk
 
         async with client.stream(
@@ -381,8 +382,19 @@ class OpenAICompatibleAdapter(BackendAdapter):
                 if delta.get("content"):
                     content_parts.append(delta["content"])
 
-                # Accumulate reasoning
-                reasoning = delta.get("reasoning_content") or delta.get("reasoning")
+                # Preserve the provider's reasoning field identity for replay
+                # on the next assistant history message. Modern vLLM emits
+                # ``reasoning``; older compatible servers may emit
+                # ``reasoning_content``.
+                reasoning = None
+                if reasoning_field is not None:
+                    reasoning = delta.get(reasoning_field)
+                elif delta.get("reasoning"):
+                    reasoning_field = "reasoning"
+                    reasoning = delta["reasoning"]
+                elif delta.get("reasoning_content"):
+                    reasoning_field = "reasoning_content"
+                    reasoning = delta["reasoning_content"]
                 if reasoning:
                     reasoning_parts.append(reasoning)
 
@@ -473,6 +485,7 @@ class OpenAICompatibleAdapter(BackendAdapter):
             elapsed_ms=elapsed_ms,
             ttft_ms=ttft_ms,
             reasoning=reasoning_str,
+            reasoning_field=reasoning_field,
             message_extra_content=message_extra_content,
             prompt_tokens=stream_usage.get("prompt_tokens"),
             completion_tokens=stream_usage.get("completion_tokens"),
@@ -495,7 +508,14 @@ class OpenAICompatibleAdapter(BackendAdapter):
             ).strip()
 
         tool_calls = _normalize_tool_calls(message.get("tool_calls"))
-        reasoning = message.get("reasoning_content") or message.get("reasoning")
+        reasoning = message.get("reasoning")
+        reasoning_field: Literal["reasoning", "reasoning_content"] | None = None
+        if reasoning:
+            reasoning_field = "reasoning"
+        else:
+            reasoning = message.get("reasoning_content")
+            if reasoning:
+                reasoning_field = "reasoning_content"
 
         # Extract token usage (most OpenAI-compatible servers include this)
         usage = data.get("usage") or {}
@@ -508,6 +528,7 @@ class OpenAICompatibleAdapter(BackendAdapter):
             raw_response=data,
             elapsed_ms=elapsed_ms,
             reasoning=reasoning,
+            reasoning_field=reasoning_field,
             message_extra_content=message.get("extra_content"),
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,

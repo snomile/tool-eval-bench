@@ -214,6 +214,9 @@ tool-eval-bench run --fail-on-safety
 # Run coding-focused categories with thinking enabled
 tool-eval-bench run --categories J G M --backend-kwargs '{"chat_template_kwargs": {"enable_thinking": true}}'
 
+# Preserve modern vLLM reasoning across turns in the active tool loop
+tool-eval-bench run --hardmode --backend-kwargs '{"chat_template_kwargs": {"enable_thinking": true, "preserve_thinking": true}}'
+
 # Skip the strict pre-flight gate when the endpoint has provider-specific startup behavior
 tool-eval-bench run --no-preflight
 
@@ -776,6 +779,13 @@ Any OpenAI-compatible `/v1/chat/completions` endpoint works:
 
 The adapter sends real `tools` + `tool_choice` in the request and parses `tool_calls` from the response — no prompt hacking or JSON regex matching.
 
+For thinking models, reasoning returned on an assistant turn is replayed on
+that same historical message during the active tool loop. Modern vLLM's
+`reasoning` field and the legacy `reasoning_content` field are both preserved.
+Model-specific template controls remain explicit; for Qwen3.6 on vLLM, pass
+`chat_template_kwargs.preserve_thinking=true` through `--backend-kwargs`.
+Reasoning is scoped to the current scenario and is never shared across cases.
+
 ### LiteLLM / Model Routers
 
 LiteLLM (and similar routers) expose multiple models behind a single endpoint. tool-eval-bench handles this automatically:
@@ -804,6 +814,7 @@ tool-eval-bench compare --report runs/.../model_a_summary.md runs/.../model_b_su
 | `/v1/models` discovery | ✅ | ✅ | ⚠️ May be at `/models` |
 | `parallel_tool_calls` | ✅ | ✅ | ❌ Not supported |
 | Streaming `usage` stats | ✅ | Varies | ❌ |
+| Assistant reasoning replay | ✅ `reasoning` | Varies by provider | ⚠️ Version-dependent |
 | `tool_choice: "required"` | ✅ | ✅ | ⚠️ Version-dependent |
 | Large toolsets (52 tools) | ✅ | ✅ | ⚠️ May exceed context window |
 | `--spec-bench` acceptance rate | ✅ Prometheus | ✅ via backend | ✅ Per-request timings |

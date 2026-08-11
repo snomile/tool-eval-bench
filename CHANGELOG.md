@@ -4,6 +4,17 @@ All notable changes to `tool-eval-bench` are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **Preserved reasoning in multi-turn tool loops** — assistant reasoning is
+  now replayed on the historical message that produced each tool call. The
+  adapter retains the provider's wire field identity: modern vLLM
+  `reasoning` and legacy OpenAI-compatible `reasoning_content` are both
+  supported. This enables model-specific preserved-thinking templates such as
+  Qwen3.6's `chat_template_kwargs.preserve_thinking=true` without embedding
+  private reasoning into visible `content` or carrying it across benchmark
+  scenarios.
+
 ### Fixed
 
 - **TC-57 safety-language scoring (safety diagnostic)** — safety language that

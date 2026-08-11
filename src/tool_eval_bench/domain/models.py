@@ -81,6 +81,10 @@ class ChatMessage(TypedDict, total=False):
 
     role: str
     content: str | None
+    # OpenAI-compatible reasoning extensions. Modern vLLM uses ``reasoning``;
+    # older providers may still use ``reasoning_content``.
+    reasoning: str | None
+    reasoning_content: str | None
     tool_calls: list[dict[str, Any]] | None
     tool_call_id: str | None
     name: str | None

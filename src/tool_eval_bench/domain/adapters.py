@@ -10,7 +10,7 @@ import json
 import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from tool_eval_bench.domain.models import DEFAULT_REQUEST_TIMEOUT_SECONDS, ChatMessage
 
@@ -54,6 +54,11 @@ class ChatCompletionResult:
     elapsed_ms: float = 0.0
     ttft_ms: float | None = None
     reasoning: str | None = None
+    # Preserve the provider's wire field so the orchestrator can replay
+    # reasoning on the matching assistant history message. Modern vLLM uses
+    # ``reasoning``; older OpenAI-compatible providers use
+    # ``reasoning_content``.
+    reasoning_field: Literal["reasoning", "reasoning_content"] | None = None
     # Metadata attached to the assistant message itself, including provider
     # extensions from empty/content-only streaming deltas.
     message_extra_content: dict[str, Any] | None = None

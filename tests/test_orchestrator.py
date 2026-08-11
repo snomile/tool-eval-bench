@@ -362,6 +362,51 @@ async def test_messages_threaded_correctly() -> None:
 
 
 @pytest.mark.asyncio
+async def test_vllm_reasoning_is_replayed_with_tool_call() -> None:
+    """The next tool-loop request must preserve modern vLLM reasoning."""
+    adapter = MockAdapter(
+        [
+            ChatCompletionResult(
+                content="",
+                reasoning="I need the current weather before answering.",
+                reasoning_field="reasoning",
+                tool_calls=[
+                    ProviderToolCall(
+                        id="tc_weather",
+                        name="get_weather",
+                        arguments_str='{"location":"Berlin"}',
+                    )
+                ],
+            ),
+            ChatCompletionResult(content="Berlin is sunny."),
+        ]
+    )
+
+    await run_scenario(
+        adapter,
+        model="test",
+        base_url="http://localhost:8000",
+        api_key=None,
+        scenario=MOCK_SCENARIO,
+        extra_params={
+            "chat_template_kwargs": {
+                "enable_thinking": True,
+                "preserve_thinking": True,
+            }
+        },
+    )
+
+    messages = adapter.captured_payloads[1]["messages"]
+    assistant = next(message for message in messages if message["role"] == "assistant")
+
+    assert assistant["reasoning"] == "I need the current weather before answering."
+    assert assistant["tool_calls"][0]["id"] == "tc_weather"
+    assert "reasoning_content" not in assistant
+    assert messages[-1]["role"] == "tool"
+    assert messages[-1]["tool_call_id"] == "tc_weather"
+
+
+@pytest.mark.asyncio
 async def test_scenario_timing_fields() -> None:
     """Result should include timing fields even for fast mock runs."""
     adapter = MockAdapter(

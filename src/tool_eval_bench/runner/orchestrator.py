@@ -237,6 +237,13 @@ def _repair_json_str(s: str) -> str:
 
 def _assistant_message(result: ChatCompletionResult) -> ChatMessage:
     msg: ChatMessage = {"role": "assistant", "content": result.content}
+    if result.reasoning:
+        # Keep the reasoning on the assistant turn that produced it. This is
+        # required for preserved-thinking tool loops: modern vLLM consumes
+        # ``reasoning`` while older compatible providers may use
+        # ``reasoning_content``.
+        reasoning_field = result.reasoning_field or "reasoning"
+        msg[reasoning_field] = result.reasoning
     if result.message_extra_content is not None:
         msg["extra_content"] = result.message_extra_content
     if result.tool_calls:

@@ -203,6 +203,37 @@ class TestParseResponse:
         }
         result = OpenAICompatibleAdapter._parse_response(data, 1.0)
         assert result.reasoning == "I thought about it"
+        assert result.reasoning_field == "reasoning_content"
+        assert _assistant_message(result)["reasoning_content"] == "I thought about it"
+
+    def test_vllm_reasoning(self) -> None:
+        data = {
+            "choices": [
+                {
+                    "message": {
+                        "content": "",
+                        "reasoning": "I should call the weather tool",
+                        "tool_calls": [
+                            {
+                                "id": "tc_1",
+                                "function": {
+                                    "name": "get_weather",
+                                    "arguments": '{"location":"Berlin"}',
+                                },
+                            }
+                        ],
+                    }
+                }
+            ]
+        }
+        result = OpenAICompatibleAdapter._parse_response(data, 1.0)
+        rebuilt = _assistant_message(result)
+
+        assert result.reasoning == "I should call the weather tool"
+        assert result.reasoning_field == "reasoning"
+        assert rebuilt["reasoning"] == "I should call the weather tool"
+        assert rebuilt["tool_calls"][0]["function"]["name"] == "get_weather"
+        assert "reasoning_content" not in rebuilt
 
     def test_empty_choices(self) -> None:
         """Missing choices gracefully returns empty content."""
@@ -587,6 +618,33 @@ async def test_stream_reasoning_content() -> None:
 
     assert result.content == "The answer is 42"
     assert result.reasoning == "Let me think..."
+    assert result.reasoning_field == "reasoning_content"
+    await adapter.aclose()
+
+
+@pytest.mark.asyncio
+async def test_stream_vllm_reasoning() -> None:
+    """Streaming should retain modern vLLM's reasoning field for replay."""
+    chunks = [
+        json.dumps({"choices": [{"delta": {"reasoning": "I should "}}]}),
+        json.dumps({"choices": [{"delta": {"reasoning": "use a tool."}}]}),
+        json.dumps({"choices": [{"delta": {"content": "Calling it now."}}]}),
+    ]
+    body = _sse_lines(*chunks)
+
+    adapter = OpenAICompatibleAdapter()
+    adapter._client = httpx.AsyncClient(transport=_mock_stream_transport(body))
+
+    result = await adapter.chat_completion(
+        model="m",
+        messages=[{"role": "user", "content": "hi"}],
+        base_url="http://localhost:8000",
+        stream=True,
+    )
+
+    assert result.reasoning == "I should use a tool."
+    assert result.reasoning_field == "reasoning"
+    assert _assistant_message(result)["reasoning"] == "I should use a tool."
     await adapter.aclose()
 
 
