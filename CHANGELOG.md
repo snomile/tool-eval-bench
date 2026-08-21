@@ -14,6 +14,10 @@ All notable changes to `tool-eval-bench` are documented here.
   Qwen3.6's `chat_template_kwargs.preserve_thinking=true` without embedding
   private reasoning into visible `content` or carrying it across benchmark
   scenarios.
+- **Machine-readable LLaMA benchmark progress** — non-terminal `--perf` and
+  `--perf-only` runs now emit `benchmark_progress` JSONL events to stderr for
+  each measurement run start and completion. Subprocess integrations can
+  display exact progress without scraping Rich's terminal-only live display.
 
 ### Fixed
 

@@ -658,6 +658,8 @@ Progress events on stderr:
 ```jsonl
 {"event":"scenario_start","scenario_id":"TC-01","index":0,"total":69}
 {"event":"scenario_result","scenario_id":"TC-01","status":"pass","points":2,"index":0,"total":69,"duration_seconds":1.23}
+{"event":"benchmark_progress","benchmark":"llama","phase":"started","completed":0,"total":25,"current":"pp2048 tg256 @ d0 c1 run 0"}
+{"event":"benchmark_progress","benchmark":"llama","phase":"completed","completed":1,"total":25,"current":"pp2048 tg256 @ d0 c1 run 0"}
 {"event":"benchmark_complete","json_file":"/tmp/result.json","final_score":87}
 ```
 
