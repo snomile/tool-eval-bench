@@ -42,6 +42,27 @@ async def stderr_progress_result(
     sys.stderr.flush()
 
 
+def stderr_benchmark_progress(
+    *,
+    benchmark: str,
+    phase: str,
+    completed: int,
+    total: int,
+    current: str,
+) -> None:
+    """Emit one JSONL progress event for a non-scenario benchmark."""
+    message = {
+        "event": "benchmark_progress",
+        "benchmark": benchmark,
+        "phase": phase,
+        "completed": completed,
+        "total": total,
+        "current": current,
+    }
+    sys.stderr.write(json.dumps(message) + "\n")
+    sys.stderr.flush()
+
+
 def emit_json_output(data: dict[str, Any], *, json_file: str | None = None) -> None:
     """Write a versioned result envelope to stdout or a file."""
     from tool_eval_bench.api import format_result

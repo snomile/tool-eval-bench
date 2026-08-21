@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -428,6 +429,7 @@ def test_benchy_progress_tracker_legacy_request_end_without_id() -> None:
 
 def test_llama_benchy_cli_progress_never_exceeds_total_runs(
     monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """CLI progress wiring must count measurement runs, not HTTP request_ends.
 
@@ -521,6 +523,11 @@ def test_llama_benchy_cli_progress_never_exceeds_total_runs(
         runs=runs,
     )
 
+    benchmark_events = [
+        json.loads(line)
+        for line in capsys.readouterr().err.splitlines()
+        if line.startswith('{"event": "benchmark_progress"')
+    ]
     assert result == [ok]
     assert http_ends_seen["n"] == expected_http_ends
     assert expected_http_ends > total_runs
@@ -530,3 +537,9 @@ def test_llama_benchy_cli_progress_never_exceeds_total_runs(
     assert completed_values, "expected progress.update(completed=...) calls"
     assert max(completed_values) <= total_runs
     assert completed_values[-1] == total_runs
+    assert len([event for event in benchmark_events if event["phase"] == "started"]) == total_runs
+    completed_events = [
+        event["completed"] for event in benchmark_events if event["phase"] == "completed"
+    ]
+    assert completed_events == list(range(1, total_runs + 1))
+    assert all(event["total"] == total_runs for event in benchmark_events)

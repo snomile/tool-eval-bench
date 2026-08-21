@@ -6,6 +6,10 @@ All notable changes to `tool-eval-bench` are documented here.
 
 ### Added
 
+- **Machine-readable LLaMA benchmark progress** — non-terminal `--perf` and
+  `--perf-only` runs now emit `benchmark_progress` JSONL events to stderr for
+  each measurement run start and completion. Subprocess integrations can
+  display exact progress without scraping Rich's terminal-only live display.
 - **`--label` run annotations** — an arbitrary string (`--label "tonyd2wild
   tool hardening 646c55f"`) is now recorded on every report an execution
   generates: a `Label` row in the tool-eval Run Context table, a `- **Label**:`

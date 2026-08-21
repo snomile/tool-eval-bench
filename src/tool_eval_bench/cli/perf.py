@@ -15,6 +15,8 @@ from typing import Any
 
 from rich.console import Console
 
+from tool_eval_bench.cli.run_io import stderr_benchmark_progress
+
 
 def _measurement_run_key(event: dict[str, Any]) -> tuple[Any, ...]:
     """Stable key for one llama-benchy measurement run (not one HTTP request)."""
@@ -345,17 +347,37 @@ def run_llama_benchy(
         with progress:
             task = progress.add_task("Initializing…", total=total_runs)
             tracker = _BenchyProgressTracker()
+            emitted_current = ""
 
             def on_progress(event: dict[str, Any]) -> None:
+                nonlocal emitted_current
                 event_type = event.get("type", "")
                 if event_type == "bench_complete":
                     progress.update(task, completed=total_runs, description="[green]✓ Complete")
                     return
+                previous_completed = tracker.completed_runs
                 tracker.handle(event)
                 if event_type == "request_start":
                     progress.update(task, description=tracker.current_test)
+                    if not console.is_terminal and tracker.current_test != emitted_current:
+                        emitted_current = tracker.current_test
+                        stderr_benchmark_progress(
+                            benchmark="llama",
+                            phase="started",
+                            completed=tracker.completed_runs,
+                            total=total_runs,
+                            current=tracker.current_test,
+                        )
                 elif event_type == "request_end":
                     progress.update(task, completed=min(tracker.completed_runs, total_runs))
+                    if not console.is_terminal and tracker.completed_runs > previous_completed:
+                        stderr_benchmark_progress(
+                            benchmark="llama",
+                            phase="completed",
+                            completed=min(tracker.completed_runs, total_runs),
+                            total=total_runs,
+                            current=tracker.current_test,
+                        )
 
             benchy_result = await run_llama_benchy(
                 base_url,
